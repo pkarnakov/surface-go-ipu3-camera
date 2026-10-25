@@ -11,7 +11,8 @@ Intel's ChromeOS libraries (auto exposure, auto white balance, noise
 reduction, sharpening, lens shading), driven by the **cameras' tuning from
 Microsoft's Windows driver**. The front camera's picture comes out neutral
 and noticeably sharper, at the same ~29 fps (1280x720). The back camera gets brighter and cleaner too, but only at full
-resolution (see Limitations).
+resolution (see Limitations). The IR camera works too, with its emitter
+lit (see [IR camera](#ir-camera)).
 
 One frame each, same scene under low light (click for full size):
 
@@ -73,6 +74,22 @@ For libcamera itself: `sudo dnf versionlock delete 'libcamera*'`, then
 `sudo dnf distro-sync 'libcamera*'`, then `systemctl --user restart wireplumber`.
 While the lock is in place, Fedora updates that need a newer libcamera are
 held back too. Build output and caches: `rm -rf work blobs out`.
+
+## IR camera
+
+The IR camera (ov7251, 640x480 mono) and its IR emitter have no driver
+support on Linux: libcamera skips mono sensors, and the emitter sits on
+the camera PMIC (TPS68470) with no LED driver in the kernel.
+[`ir/`](ir/) drives both from userspace and offers the result as a plain
+V4L2 camera, `/dev/video42` "Surface IR", for face login (Howdy) or
+anything else that reads V4L2. Install and details:
+[`ir/README.md`](ir/README.md).
+
+| Emitter off | Emitter on |
+|---|---|
+| <img width="360px" alt="ir-no-emitter" src="https://github.com/user-attachments/assets/1fb5bc88-f097-436f-8d7a-26255f808eda" /> | <img width="360px" alt="ir-emitter" src="https://github.com/user-attachments/assets/62c72b4b-20dc-4d0c-be2a-d1bdf9feb53a" /> |
+
+Same exposure and gain in both frames, in a dark room.
 
 ## Limitations
 
