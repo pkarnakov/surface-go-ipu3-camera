@@ -14,6 +14,7 @@
 # exits when nobody has had the loopback device open for --idle seconds.
 #   surface-ir.py [--idle S] [--current-ma MA]
 #   surface-ir.py --test FRAMES [--out FILE.pgm]   # no loopback; prints AE
+#   --no-emitter: no PMIC or strobe writes, also on unknown models (bring-up)
 # Needs v4l-utils (media-ctl, v4l2-ctl), python3-numpy and, without --test,
 # v4l2loopback loaded with card_label="Surface IR" exclusive_caps=1.
 # Undo: it changes nothing lasting; `sudo make uninstall` removes the install.
@@ -200,8 +201,8 @@ class Exposure:
     `target`, through one level in exposure lines at 1x gain: exposure up to
     `exp_cap` first (it is also the emitter's pulse), then sensor gain."""
 
-    def __init__(self, sub, sensor, exp_cap, gain_cap, target):
-        self.sub, self.sensor, self.target = sub, sensor, target
+    def __init__(self, sub, sensor, exp_cap, gain_cap, target, strobe):
+        self.sub, self.sensor, self.target, self.strobe = sub, sensor, target, strobe
         emin, emax = sub.range(V4L2_CID_EXPOSURE)
         self.gmin, gmax = sub.range(V4L2_CID_GAIN)    # gmin is 1x
         self.emin, self.ecap = emin, min(exp_cap, emax)
@@ -219,7 +220,9 @@ class Exposure:
     def apply(self):
         e = int(max(self.emin, min(self.level, self.ecap)))
         g = int(max(self.gmin, min(self.gmin * self.level / e, self.gcap)))
-        if e != self.exp:
+        if e != self.exp and not self.strobe:
+            self.sub.set(V4L2_CID_EXPOSURE, e)
+        elif e != self.exp:
             if self.exp is None:
                 self.sensor.write(STROBE_SPAN, 0, 0, 0, 0)
             old = (self.exp or -SPAN_MARGIN) + SPAN_MARGIN
@@ -259,12 +262,16 @@ def main():
     ap.add_argument('--target', type=float, default=600, help='95th percentile target, of 1023')
     ap.add_argument('--test', type=int, metavar='FRAMES', help='no loopback: run FRAMES frames, print the AE')
     ap.add_argument('--out', default='ir-test.pgm', help='--test: last frame as PGM')
+    ap.add_argument('--emitter', action=argparse.BooleanOptionalAction, default=True,
+                    help='light the emitter; --no-emitter leaves the PMIC and the sensor strobe alone '
+                         '(also on unknown models)')
     a = ap.parse_args()
 
     product = open('/sys/class/dmi/id/product_name').read().strip()
     model = MODELS.get(product)
-    if not model:
-        sys.exit(f'unknown model {product!r} (known: {", ".join(MODELS)})')
+    emitter = a.emitter
+    if not model and emitter:
+        sys.exit(f'unknown model {product!r} (known: {", ".join(MODELS)}; --no-emitter runs anyway)')
     code = round(a.current_ma / MA_PER_CODE)
     if not 1 <= code <= MAX_CODE:
         sys.exit(f'--current-ma: {MA_PER_CODE}..{MAX_CODE * MA_PER_CODE}')
@@ -278,10 +285,12 @@ def main():
 
     d = find_devices()
     log(f'{product}: {d["sensor"]} via {d["csi"]} {d["video"]} {d["subdev"]}, PMIC i2c-{d["pbus"]}, '
-        f'{code * MA_PER_CODE} mA')
-    pmic = I2C(d['pbus'], model['pmic_addr'], False)
-    if pmic.read(REVID)[0] != model['pmic_revid']:
-        sys.exit('TPS68470 revision mismatch')
+        + (f'{code * MA_PER_CODE} mA' if emitter else 'no emitter'))
+    pmic = None
+    if emitter:
+        pmic = I2C(d['pbus'], model['pmic_addr'], False)
+        if pmic.read(REVID)[0] != model['pmic_revid']:
+            sys.exit('TPS68470 revision mismatch')
     sensor = I2C(d['sbus'], d['saddr'], True)
     sub = Subdev(d['subdev'])
 
@@ -297,8 +306,9 @@ def main():
 
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, lambda *_: sys.exit(0))
-    pmic_saved = {r: pmic.read(r)[0] for r in PMIC_SAVED}
-    pmic_saved[WLEDCTL] = 0         # off, whatever a killed earlier run left
+    if emitter:
+        pmic_saved = {r: pmic.read(r)[0] for r in PMIC_SAVED}
+        pmic_saved[WLEDCTL] = 0     # off, whatever a killed earlier run left
     ctrl_saved = {c: sub.get(c) for c in (V4L2_CID_EXPOSURE, V4L2_CID_GAIN)}
     sensor_saved, stream = None, None
     link = f'"{d["sensor"]}":0->"{d["csi"]}":0'
@@ -332,22 +342,25 @@ def main():
             return raw
 
         frame()                     # streaming: the sensor is powered and programmed
-        sensor_saved = {PAD_OEN: sensor.read(PAD_OEN), STROBE_MASK: sensor.read(STROBE_MASK),
-                        STROBE_SPAN: sensor.read(STROBE_SPAN, 4)}
-        ae = Exposure(sub, sensor, a.exposure_max, a.gain_max, a.target)
-        ae.apply()
-        sensor.write(STROBE_MASK, 0xff)                 # strobe on every frame, not 0xa5's 4 of 8
-        sensor.write(PAD_OEN, sensor_saved[PAD_OEN][0] | PAD_STROBE)
-        # flash mode, level trigger by the strobe; WLEDTO and WLEDMAXF only with the boost off
-        led = (WLED_DISLED1, WLEDC2) if model['led'] == 2 else (WLED_DISLED2, WLEDC1)
-        pmic.write(WLEDCTL, 0)
-        pmic.write(WLEDTO, WLEDTO_852MS)
-        pmic.write(WLEDMAXF, code)
-        pmic.write(WLEDC1, 0)
-        pmic.write(WLEDC2, 0)
-        pmic.write(led[1], code)
-        pmic.write(WLEDCTL, led[0])
-        pmic.write(WLEDCTL, led[0] | WLED_EN)
+        ae = Exposure(sub, sensor, a.exposure_max, a.gain_max, a.target, emitter)
+        if not emitter:
+            ae.apply()
+        else:
+            sensor_saved = {PAD_OEN: sensor.read(PAD_OEN), STROBE_MASK: sensor.read(STROBE_MASK),
+                            STROBE_SPAN: sensor.read(STROBE_SPAN, 4)}
+            ae.apply()
+            sensor.write(STROBE_MASK, 0xff)             # strobe on every frame, not 0xa5's 4 of 8
+            sensor.write(PAD_OEN, sensor_saved[PAD_OEN][0] | PAD_STROBE)
+            # flash mode, level trigger by the strobe; WLEDTO and WLEDMAXF only with the boost off
+            led = (WLED_DISLED1, WLEDC2) if model['led'] == 2 else (WLED_DISLED2, WLEDC1)
+            pmic.write(WLEDCTL, 0)
+            pmic.write(WLEDTO, WLEDTO_852MS)
+            pmic.write(WLEDMAXF, code)
+            pmic.write(WLEDC1, 0)
+            pmic.write(WLEDC2, 0)
+            pmic.write(led[1], code)
+            pmic.write(WLEDCTL, led[0])
+            pmic.write(WLEDCTL, led[0] | WLED_EN)
 
         unpack = unpacker()
         lb_path = out is not None and os.readlink(f'/proc/self/fd/{out}')
@@ -388,9 +401,9 @@ def main():
         # nothing may interrupt this: the emitter goes off first
         for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(sig, signal.SIG_IGN)
-        for step in ([lambda: pmic.write(WLEDCTL, 0), lambda: sd_notify('STOPPING=1')]
-                     + [lambda r=r: pmic.write(r, pmic_saved[r]) for r in PMIC_SAVED]
-                     + [lambda: pmic.write(GSTAT, 0xfe)]                     # W1C the flags
+        for step in (([lambda: pmic.write(WLEDCTL, 0)] if emitter else []) + [lambda: sd_notify('STOPPING=1')]
+                     + ([lambda r=r: pmic.write(r, pmic_saved[r]) for r in PMIC_SAVED]
+                        + [lambda: pmic.write(GSTAT, 0xfe)] if emitter else [])  # W1C the flags
                      + ([lambda r=r, v=v: sensor.write(r, *v) for r, v in sensor_saved.items()]
                         if sensor_saved else [])                             # while it still streams
                      + [lambda c=c, v=v: sub.set(c, v) for c, v in ctrl_saved.items()]):

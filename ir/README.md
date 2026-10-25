@@ -31,7 +31,9 @@ kernel. [`surface-ir.py`](surface-ir.py) does both from userspace:
 
 Tested on a Surface Go 3 (`Surface_Go_3_2022`), Fedora 43, kernel 7.2. It
 refuses to run on other models (DMI); the Go 2 is probably wired the same,
-an entry in `MODELS` once tested.
+an entry in `MODELS` once tested. `--no-emitter` leaves the PMIC and the
+sensor's strobe alone and runs on any model, for bringing up a new one:
+`sudo ./surface-ir.py --test 90 --no-emitter`.
 
 ## Register values
 
