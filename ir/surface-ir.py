@@ -64,7 +64,7 @@ FRAME_TIMEOUT = 1.0                 # s without a frame: give up (the strobe may
 LOCK = '/run/surface-ir.lock'
 POKE = '/run/surface-ir.poke'       # touched by pam-start: counts as a reader for --idle
 
-V4L2_CID_EXPOSURE, V4L2_CID_GAIN = 0x00980911, 0x00980913
+V4L2_CID_EXPOSURE, V4L2_CID_GAIN, V4L2_CID_ANALOGUE_GAIN = 0x00980911, 0x00980913, 0x009e0903
 VIDIOC_G_CTRL, VIDIOC_S_CTRL, VIDIOC_QUERYCTRL, VIDIOC_S_FMT = 0xc008561b, 0xc008561c, 0xc0445624, 0xc0d05605
 V4L2_BUF_TYPE_VIDEO_OUTPUT, V4L2_FIELD_NONE = 2, 1
 V4L2_PIX_FMT_GREY = 0x59455247
@@ -115,6 +115,18 @@ class I2C:
 class Subdev:
     def __init__(self, path):
         self.fd = os.open(path, os.O_RDWR)
+        # the sensor gain (16 = 1x in both): GAIN in Fedora's ov7251 driver,
+        # ANALOGUE_GAIN in linux-surface's
+        self.gain = next((c for c in (V4L2_CID_GAIN, V4L2_CID_ANALOGUE_GAIN) if self.has(c)), None)
+        if self.gain is None:
+            sys.exit(f'{path}: no gain control')
+
+    def has(self, cid):
+        try:
+            self.range(cid)
+            return True
+        except OSError:
+            return False
 
     def range(self, cid):
         b = bytearray(struct.pack('II32siiiiI8x', cid, 0, b'', 0, 0, 0, 0, 0))
@@ -204,7 +216,7 @@ class Exposure:
     def __init__(self, sub, sensor, exp_cap, gain_cap, target, strobe):
         self.sub, self.sensor, self.target, self.strobe = sub, sensor, target, strobe
         emin, emax = sub.range(V4L2_CID_EXPOSURE)
-        self.gmin, gmax = sub.range(V4L2_CID_GAIN)    # gmin is 1x
+        self.gmin, gmax = sub.range(sub.gain)    # gmin is 1x
         self.emin, self.ecap = emin, min(exp_cap, emax)
         self.gcap = min(gain_cap * self.gmin, gmax)
         self.level, self.exp, self.gain, self.hold = 200.0, None, None, 0
@@ -233,7 +245,7 @@ class Exposure:
                 self.sub.set(V4L2_CID_EXPOSURE, e)
                 self.set_span(old, e + SPAN_MARGIN)
         if g != self.gain:
-            self.sub.set(V4L2_CID_GAIN, g)
+            self.sub.set(self.sub.gain, g)
         self.exp, self.gain = e, g
 
     def update(self, v):
@@ -309,7 +321,7 @@ def main():
     if emitter:
         pmic_saved = {r: pmic.read(r)[0] for r in PMIC_SAVED}
         pmic_saved[WLEDCTL] = 0     # off, whatever a killed earlier run left
-    ctrl_saved = {c: sub.get(c) for c in (V4L2_CID_EXPOSURE, V4L2_CID_GAIN)}
+    ctrl_saved = {c: sub.get(c) for c in (V4L2_CID_EXPOSURE, sub.gain)}
     sensor_saved, stream = None, None
     link = f'"{d["sensor"]}":0->"{d["csi"]}":0'
     try:
