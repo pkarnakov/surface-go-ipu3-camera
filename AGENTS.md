@@ -76,6 +76,12 @@ and why; this file covers how to work on it.
   only on runtime resume, and the VCM's PM link keeps the sensor powered.
   Fixed in 7.3 by [4e1446ac169a](https://git.kernel.org/torvalds/c/4e1446ac169a) (with
   [3fe797a12bfa](https://git.kernel.org/torvalds/c/3fe797a12bfa) before it).
+- The ov7251 driver differs between Fedora's and linux-surface's 7.2
+  kernels: Fedora's has `gain` (V4L2_CID_GAIN), linux-surface's only
+  `analogue_gain`; same range (16 = 1x), exposure in lines in both.
+  `v4l2-ctl -d /dev/v4l-subdevN --list-ctrls` before assuming a control.
+- Howdy on the IR feed: `dark_threshold = 95`, or every frame is "too dark"
+  (the emitter lights only the face).
 - `cam -F` takes its file name only as `--file=NAME`; `-F NAME` is a usage
   error (rc 1).
 - AIQB: a makernote, header `AIQB`, u32 size at 4, checksum at 20 = u32 sum

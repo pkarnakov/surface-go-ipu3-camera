@@ -29,7 +29,9 @@ kernel. [`surface-ir.py`](surface-ir.py) does both from userspace:
   set; libcamera sets its own). It also stops if no frame comes for 1 s,
   and systemd's watchdog stops it if it hangs.
 
-Tested on a Surface Go 3 (`Surface_Go_3_2022`), Fedora 43, kernel 7.2. It
+Tested on a Surface Go 3 (`Surface_Go_3_2022`), Fedora 43, kernel 7.2 (Fedora's
+and linux-surface's; their ov7251 drivers name the gain control differently,
+`gain` and `analogue_gain`, and the script takes either). It
 refuses to run on other models (DMI); the Go 2 is probably wired the same,
 an entry in `MODELS` once tested. `--no-emitter` leaves the PMIC and the
 sensor's strobe alone and runs on any model, for bringing up a new one:
@@ -72,8 +74,12 @@ merge them by hand there.
 ## Face login
 
 Howdy reads `/dev/video42` (`device_path` in its config; the frames are
-already gray). Start the feed before Howdy in the PAM service, for example
-in `/etc/pam.d/sudo`:
+already gray). Set `dark_threshold = 95` too: the emitter lights only the
+face, so most of the frame is black (76% of the pixels in the darkest
+eighth, above Howdy's default 60), and Howdy rejects every frame as too dark
+otherwise. The emitter fires on every frame, so there are no unlit frames
+for that filter to skip. Start the feed before Howdy in the PAM service, for
+example in `/etc/pam.d/sudo`:
 
 ```
 auth optional pam_exec.so quiet seteuid /usr/local/libexec/surface-ir/pam-start
@@ -85,5 +91,16 @@ still works when the feed doesn't. It needs root to start the service
 (`seteuid`: sudo and su run PAM with the caller's real uid). A screen
 locker that checks the password as the user (KDE's) can't get root that
 way; it would need a polkit rule allowing
-`org.freedesktop.systemd1.manage-units` for `surface-ir.service`. Not
-tested with Howdy yet.
+`org.freedesktop.systemd1.manage-units` for `surface-ir.service`.
+
+Tested with Howdy 3.0 (beta, `d3ab993`) for sudo: about 2-3 s from the
+prompt to "Login approved", feed start included. Its Fedora COPR does not
+install on Fedora 43 (it needs dlib, which Fedora lacks, and its helpers
+are built for Python 3.13); build it from source with meson
+(`-Dpython_path=` a venv with dlib from PyPI and
+`--system-site-packages` for Fedora's `python3-opencv`).
+
+A kernel without a matching v4l2loopback module (akmods builds one only
+with the kernel's devel package: `kernel-surface-devel` for linux-surface)
+leaves no `/dev/video42`, and face login silently falls back to the
+password.
