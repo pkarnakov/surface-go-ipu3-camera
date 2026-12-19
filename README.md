@@ -31,10 +31,10 @@ Questions and reports: [linux-surface discussion
 | | |
 |---|---|
 | [`fetch-blobs.sh`](fetch-blobs.sh) | Downloads Microsoft's Surface Go 3 driver package and a ChromeOS recovery image, extracts the ov5693 and ov8865 tunings and Intel's libraries into `./blobs` (fixed up, see below). Nothing proprietary is in this repository. |
-| [`build-ipa.sh`](build-ipa.sh) | Builds the IPA module in a fedora:43 container (podman) into `./out/ipa`, then runs an offline smoke test. |
+| [`build-ipa.sh`](build-ipa.sh) | Builds the IPA module in a fedora:45 container (podman) into `./out/ipa`, then runs an offline smoke test. |
 | [`install-ipa.sh`](install-ipa.sh) | On the Surface Go: installs it for your user in `~/.local/lib/libcamera-ipu3-intel` and points WirePlumber at it. `--uninstall` undoes it. |
-| [`build-libcamera.sh`](build-libcamera.sh), [`install-libcamera.sh`](install-libcamera.sh) | Fedora's libcamera 0.5.2 rebuilt with four fixes (below), installed and version-locked. |
-| [`patches/ipu3-ipa/`](patches/ipu3-ipa/) | [camera/ipu3-ipa](https://gitlab.freedesktop.org/camera/ipu3-ipa) (4ff2368) ported to libcamera 0.5, plus the ov5693 and ov8865. |
+| [`build-libcamera.sh`](build-libcamera.sh), [`install-libcamera.sh`](install-libcamera.sh) | Fedora's libcamera 0.7.2 rebuilt with four fixes (below), installed and version-locked. |
+| [`patches/ipu3-ipa/`](patches/ipu3-ipa/) | [camera/ipu3-ipa](https://gitlab.freedesktop.org/camera/ipu3-ipa) (4ff2368) ported to libcamera 0.5 (the interface is unchanged up to 0.7.2), plus the ov5693 and ov8865. |
 | [`patches/libcamera/`](patches/libcamera/) | `0100`: no abort for 640x360 and similar sizes ([libcamera#366](https://gitlab.freedesktop.org/camera/libcamera/-/work_items/366)). `0101`: 50 Hz anti-flicker for libcamera's own IPA. `0102`: both cameras' pictures the right way round (they read out mirrored); the front camera always runs its full 2592x1944 mode, its binned mode fails when flipped. `0103`: the ImgU gets the Bayer order after the sensor's flips (the ov5693's flip shifts it). |
 | [`ir/`](ir/) | The IR camera (ov7251) with its IR emitter lit, as a plain V4L2 camera for face login (Howdy): a small service, see [`ir/README.md`](ir/README.md). |
 | [`test/compare.sh`](test/compare.sh) | One frame with each IPA, side by side in `frames/front/compare.png` (`back`: the back camera). |
@@ -104,11 +104,13 @@ Same exposure and gain in both frames, in a dark room.
 - **Front camera at most ~30 fps:** flipped, the ov5693's binned mode
   (1296x972, up to ~60 fps) gives CSI-2 frame sync errors and stalls, so
   0102 leaves only its full 2592x1944 mode (also for 640x360).
-- **Pinned to libcamera 0.5.2** (Fedora 43's `0.5.2-5.fc43`, from the
+- **Pinned to libcamera 0.7.2** (Fedora 45's `0.7.2-6.fc45`, from the
   updates repository: once Fedora ships a newer build, the build scripts
   can't download it any more). Then the version in the scripts has to
-  move; for a different upstream release the IPA port has to be redone,
-  since the IPA interface changes between libcamera releases.
+  move and both parts rebuilt: the module links against libcamera's C++
+  ABI. From 0.5.2 to 0.7.2 the IPU3 IPA interface (`ipu3.mojom`) stayed
+  the same and the IPA patch applied as it was; a release that changes
+  the interface needs the port redone.
 - **50 Hz mains only:** flicker reduction is fixed to 50 Hz (Intel's AE in
   the ipu3-ipa patch, and 0101 for libcamera's own IPA). Under 60 Hz
   lights, change `ia_aiq_ae_flicker_reduction_50hz` to `_60hz` in the

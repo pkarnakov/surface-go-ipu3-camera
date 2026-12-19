@@ -1,5 +1,5 @@
 #!/bin/bash
-# On the Surface Go (Fedora 43, libcamera 0.5.2): install build-ipa.sh's
+# On the Surface Go (Fedora 45, libcamera 0.7.2): install build-ipa.sh's
 # output for this user in ~/.local/lib/libcamera-ipu3-intel, and a
 # WirePlumber drop-in that points libcamera there (LIBCAMERA_IPA_MODULE_PATH:
 # searched before the system's IPAs). Restarts WirePlumber. No root needed.
@@ -18,9 +18,9 @@ if [ "${1:-}" = --uninstall ]; then
   echo "uninstalled; libcamera's own IPA again"
   exit 0
 fi
-# the module is built against libcamera 0.5.2's IPA interface
+# the module is built against libcamera 0.7.2's IPA interface
 v=$(rpm -q --qf '%{VERSION}' libcamera 2>/dev/null || true)
-[ "$v" = 0.5.2 ] || { echo "needs libcamera 0.5.2 (installed: ${v:-none}); see install-libcamera.sh"; exit 1; }
+[ "$v" = 0.7.2 ] || { echo "needs libcamera 0.7.2 (installed: ${v:-none}); see install-libcamera.sh"; exit 1; }
 [ -f out/ipa/intel-ipu3-ipa.so ] || { echo "run ./build-ipa.sh first"; exit 1; }
 rm -rf $D.new && mkdir -p $(dirname $D)
 cp -a out/ipa $D.new

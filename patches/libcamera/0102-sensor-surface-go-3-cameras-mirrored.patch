@@ -8,7 +8,7 @@
  #include <iomanip>
  #include <limits.h>
  #include <map>
-@@ -619,6 +620,37 @@
+@@ -620,6 +621,37 @@ int CameraSensorLegacy::initProperties()
  		mountingOrientation_ = Orientation::Rotate0;
  	}
  

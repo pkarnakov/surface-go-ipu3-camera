@@ -2,7 +2,7 @@
 
 Intel's IPU3 3A (camera/ipu3-ipa plus Intel's closed ChromeOS libraries,
 with the Surface Go 3 Windows tuning) for the Surface Go 3's cameras
-(ov5693 front, ov8865 back) under libcamera 0.5.2 on Fedora 43. The [README](README.md) covers what it does
+(ov5693 front, ov8865 back) under libcamera 0.7.2 on Fedora 45. The [README](README.md) covers what it does
 and why; this file covers how to work on it.
 
 ## Rules
@@ -12,9 +12,9 @@ and why; this file covers how to work on it.
   dumps of them (hex, base64, tables of their values). They are fetched by
   [`fetch-blobs.sh`](fetch-blobs.sh) into the ignored `blobs/` and `work/`. Generated output
   (`out/`, `frames/`, logs) and binaries of any kind stay out too.
-- **Versions are pinned on purpose:** libcamera `0.5.2-5.fc43`, ipu3-ipa
+- **Versions are pinned on purpose:** libcamera `0.7.2-6.fc45`, ipu3-ipa
   `4ff2368`, ChromeOS soraka 16700.66.0, the Surface Go 3 driver MSI
-  26.080.320.0, Python `olefile==0.47 lief==1.0.0`. Changing one means
+  26.100.616.0, Python `olefile==0.47 lief==1.0.0`. Changing one means
   re-testing on the device; the IPA interface changes between libcamera
   releases.
 - **Scripts:** bash with `set -euo pipefail`. Each starts with a header
@@ -35,7 +35,7 @@ and why; this file covers how to work on it.
 - [`fetch-blobs.sh`](fetch-blobs.sh) runs anywhere without root. Its inputs are pinned by
   sha256 and its output is deterministic: compare `sha256sum` of `blobs/`
   before and after a change.
-- [`build-libcamera.sh`](build-libcamera.sh) and [`build-ipa.sh`](build-ipa.sh) need rootless podman (fedora:43).
+- [`build-libcamera.sh`](build-libcamera.sh) and [`build-ipa.sh`](build-ipa.sh) need rootless podman (fedora:45).
   [`build-ipa.sh`](build-ipa.sh) fails unless the offline smoke test ([`test/ipa_smoke.cpp`](test/ipa_smoke.cpp))
   gets through 60 frames and reports the pipeline name `ipu3`.
 - Picture quality only shows on the device: [`test/compare.sh`](test/compare.sh) `front` or
@@ -46,6 +46,14 @@ and why; this file covers how to work on it.
   of eyeballing.
 
 ## Facts that cost time to find
+
+- Microsoft replaces the driver MSI without notice (26.080.320.0 was gone
+  by 2026-12-19, a 404). The two tunings were byte-identical in 25.083 and
+  26.100.616.0: pin the new MSI's sha256 and move on.
+- 0.5.2 to 0.7.2: `ipu3.mojom` and `core.mojom` unchanged, the IPA patch
+  applies and the module builds as C++17 (libcamera itself is C++20); the
+  module must still be rebuilt (C++ ABI, e.g. `Size::toString()`, and
+  `IPA_CONTROLS_FORMAT_VERSION` 2).
 
 - libcamera matches an IPA module by `ipaModuleInfo.pipelineName` against
   the pipeline handler's registered name (`ipu3`). A mismatch is silent: the

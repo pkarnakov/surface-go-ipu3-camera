@@ -1,16 +1,16 @@
 #!/bin/bash
-# Build Intel's IPU3 IPA for libcamera 0.5.2 into ./out/ipa (the module,
+# Build Intel's IPU3 IPA for libcamera 0.7.2 into ./out/ipa (the module,
 # lib/ with Intel's libraries, the tunings). The IPA is camera/ipu3-ipa
 # (gitlab.freedesktop.org, 4ff2368, 2022; it wraps Intel's ChromeOS
-# libraries) with patches/ipu3-ipa: ported to libcamera 0.5, ov5693 and ov8865 entries,
+# libraries) with patches/ipu3-ipa: ported to libcamera 0.5 (unchanged up to 0.7.2), ov5693 and ov8865 entries,
 # AE kept within the sensor's limits, 50 Hz flicker reduction. Built in a
-# fedora:43 container against Fedora's libcamera-devel 0.5.2, with the
+# fedora:45 container against Fedora's libcamera-devel 0.7.2, with the
 # private headers it needs (libcamera/base/log.h, linux/intel-ipu3.h) from
 # the source package. Then an offline smoke test in the same container:
 # init/configure/start and 60 frames of synthetic statistics, black and gray.
 # Needs ./blobs from fetch-blobs.sh. Any x86_64 Linux with rootless podman.
 #   ./build-ipa.sh
-# Undo: rm -rf work/ipa out/ipa; podman rmi registry.fedoraproject.org/fedora:43
+# Undo: rm -rf work/ipa out/ipa; podman rmi registry.fedoraproject.org/fedora:45
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 case "$PWD" in *[[:space:]]*) echo "the repository path must not contain spaces"; exit 1;; esac
@@ -27,11 +27,11 @@ cat >$W/build.sh <<'EOF'
 set -ex -o pipefail
 cd /work
 dnf -y -q install rpm-build dnf5-plugins patch meson gcc-c++ libatomic git-core \
-  libcamera-devel-0.5.2-5.fc43 </dev/null
+  libcamera-devel-0.7.2-6.fc45 </dev/null
 # private headers (libcamera/base/log.h, linux/intel-ipu3.h) from the source
-[ -f libcamera-0.5.2-5.fc43.src.rpm ] || dnf -q download --srpm libcamera-0.5.2-5.fc43
+[ -f libcamera-0.7.2-6.fc45.src.rpm ] || dnf -q download --srpm libcamera-0.7.2-6.fc45
 rm -rf rpmbuild; mkdir rpmbuild
-rpm -i --define "_topdir /work/rpmbuild" libcamera-0.5.2-5.fc43.src.rpm
+rpm -i --define "_topdir /work/rpmbuild" libcamera-0.7.2-6.fc45.src.rpm
 rpmbuild -bp --nodeps --define "_topdir /work/rpmbuild" rpmbuild/SPECS/libcamera.spec >prep.out 2>&1 \
   || { tail -20 prep.out; exit 1; }
 INC=$(dirname "$(dirname "$(find /work/rpmbuild/BUILD -path '*/include/linux/intel-ipu3.h' | head -1)")")
@@ -70,7 +70,7 @@ for v in 0 64; do
 done
 EOF
 chmod +x $W/build.sh
-podman run --rm -v $W:/work:Z registry.fedoraproject.org/fedora:43 /work/build.sh
+podman run --rm -v $W:/work:Z registry.fedoraproject.org/fedora:45 /work/build.sh
 rm -rf out/ipa; mkdir -p out/ipa
 cp $W/out/lib/libcamera/intel-ipu3-ipa.so blobs/*.aiqb out/ipa/
 cp -a blobs/lib out/ipa/lib

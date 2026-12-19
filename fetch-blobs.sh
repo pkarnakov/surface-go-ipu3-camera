@@ -32,11 +32,11 @@ for t in curl unzip sfdisk debugfs python3 gcc make; do
 done
 TOP=$PWD
 W=$TOP/work/blobs
-MSI=SurfaceGo3_Win11_22631_26.080.320.0.msi
+MSI=SurfaceGo3_Win11_22631_26.100.616.0.msi
 MSI_URL=https://download.microsoft.com/download/100ded78-f124-4076-ab44-4be7375925fa/$MSI
 REC=chromeos_16700.66.0_soraka_recovery_lts-channel_SorakaMPKeys-v9.bin
 REC_URL=https://dl.google.com/dl/edgedl/chromeos/recovery/$REC.zip
-MSI_SHA256=41983621dd0568e69257124f02dd19c66408c91686ffda199a950638e5292703
+MSI_SHA256=2bc1926173b119674b4e458f11dd71cc2e72ce2c100e8112fbd8876fb77c70dd
 ROOTA_SHA256=73d8d68fce2d27b2ec924a8f464555d73b82c66b29eb0646bceb4287239036b2
 BLACK_LEVEL=4096
 mkdir -p $W $TOP/blobs/lib

@@ -1,5 +1,5 @@
 /*
- * Offline smoke test of intel-ipu3-ipa.so as libcamera 0.5.2 drives it:
+ * Offline smoke test of intel-ipu3-ipa.so as libcamera 0.7.2 drives it:
  * dlopen, ipaCreate, init/configure/start for the ov5693 at 1296x972, then
  * N rounds of computeParams + processStats with statistics as the hardware
  * returns them (the grid config from the params, no bubbles), data bytes

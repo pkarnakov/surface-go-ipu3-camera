@@ -1,6 +1,6 @@
 --- a/src/libcamera/pipeline/ipu3/imgu.cpp
 +++ b/src/libcamera/pipeline/ipu3/imgu.cpp
-@@ -406,11 +406,18 @@
+@@ -407,11 +407,18 @@ ImgUDevice::PipeConfig ImgUDevice::calculatePipeConfig(Pipe *pipe)
  	float bdsSF = static_cast<float>(in.width) / gdc.width;
  	float sf = findScaleFactor(bdsSF, bdsScalingFactors, true);
  
@@ -22,7 +22,7 @@
  	while (ifWidth >= minIfWidth) {
  		while (ifHeight >= minIfHeight) {
  			Size iif{ ifWidth, ifHeight };
-@@ -424,8 +431,6 @@
+@@ -425,8 +432,6 @@ ImgUDevice::PipeConfig ImgUDevice::calculatePipeConfig(Pipe *pipe)
  	/* Repeat search by scaling width first. */
  	ifWidth = utils::alignUp(in.width, ImgUDevice::kIFAlignWidth);
  	ifHeight = utils::alignUp(in.height, ImgUDevice::kIFAlignHeight);

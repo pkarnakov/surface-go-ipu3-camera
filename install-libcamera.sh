@@ -1,5 +1,5 @@
 #!/bin/bash
-# On the Surface Go (Fedora 43): install build-libcamera.sh's RPMs for the
+# On the Surface Go (Fedora 45): install build-libcamera.sh's RPMs for the
 # libcamera subpackages already installed, lock them (dnf versionlock) so
 # updates don't bring the bugs back (this also holds back Fedora updates
 # that need a newer libcamera), restart WirePlumber, and check that 640x360
@@ -12,10 +12,10 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 case "$PWD" in *[[:space:]]*) echo "the repository path must not contain spaces"; exit 1;; esac
 R=out/libcamera-rpms
-ls $R/libcamera-0.5.2-5.7.ipu3.fc43.x86_64.rpm >/dev/null
+ls $R/libcamera-0.7.2-6.1.ipu3.fc45.x86_64.rpm >/dev/null
 pkgs=()
 for n in $({ rpm -qa --qf '%{NAME}\n' 'libcamera*'; echo libcamera-tools; } | sort -u); do
-  f=$R/$n-0.5.2-5.7.ipu3.fc43.x86_64.rpm
+  f=$R/$n-0.7.2-6.1.ipu3.fc45.x86_64.rpm
   if [ -f $f ]; then pkgs+=("./$f"); fi
 done
 printf '%s\n' "${pkgs[@]}"
