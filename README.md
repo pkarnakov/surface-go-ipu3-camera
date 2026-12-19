@@ -40,7 +40,7 @@ Questions and reports: [linux-surface discussion
 | [`ir/`](ir/) | The IR camera (ov7251) with its IR emitter lit, as a plain V4L2 camera for face login (Howdy): a small service, see [`ir/README.md`](ir/README.md). |
 | [`test/compare.sh`](test/compare.sh) | One frame with each IPA, side by side in `frames/front/compare.png` (`back`: the back camera). |
 | [`test/preview.sh`](test/preview.sh) | Live preview in qcam (`front`/`back`, `intel`/`libcamera`, optional size such as `1280x720`). |
-| [`test/camtest.html`](test/camtest.html) | Browser page: what apps get through PipeWire (cameras, exact sizes, fps). |
+| [`test/camtest.html`](test/camtest.html) | Browser page: what apps get through PipeWire (cameras, exact sizes, fps). `make server`, then open http://localhost:8000/camtest.html (Chromium hides the cameras from `file://` pages). |
 
 ## Steps
 

@@ -41,7 +41,7 @@ and why; this file covers how to work on it.
 - Picture quality only shows on the device: [`test/compare.sh`](test/compare.sh) `front` or
   `back` (stop apps using the camera first), then look at
   `frames/{front,back}/compare.png`; [`test/preview.sh`](test/preview.sh) for a live view.
-  [`test/camtest.html`](test/camtest.html) in Chromium checks the PipeWire path apps use. Judge color
+  [`test/camtest.html`](test/camtest.html) in Chromium (`make server`, then http://localhost:8000/camtest.html; Chromium hides camera ids from `file://` pages) checks the PipeWire path apps use. Judge color
   on neutral surfaces (walls, gray clothes): measure mean U/V there instead
   of eyeballing.
 
