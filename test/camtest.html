@@ -28,8 +28,10 @@ async function list() {
   const t = s.getVideoTracks()[0], c = t.getCapabilities ? t.getCapabilities() : {};
   log(`default: ${t.label} ${JSON.stringify(t.getSettings())}`);
   log(`capabilities: width ${JSON.stringify(c.width)} height ${JSON.stringify(c.height)} frameRate ${JSON.stringify(c.frameRate)}`);
-  s.getTracks().forEach(t => t.stop());
+  // enumerate while capturing: with a one-time permission, labels and ids
+  // are empty once the stream has stopped
   const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind == "videoinput");
+  s.getTracks().forEach(t => t.stop());
   $("cam").innerHTML = devs.map(d => `<option value="${d.deviceId}">${d.label}</option>`).join("");
   devs.forEach(d => log(`device: ${d.label} ${d.deviceId.slice(0, 8)}`));
 }
